@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UI Image Extractor &amp; Cleaner</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <header>
+        <h1>UI Image Extractor &amp; Cleaner</h1>
+        <p class="subtitle">Upload UI design images to auto-detect, crop, remove backgrounds, and clean text</p>
+    </header>
+
+    <main>
+        <!-- Upload Area -->
+        <section id="upload-section">
+            <div id="drop-zone" class="drop-zone">
+                <div class="drop-zone-inner">
+                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                        <polyline points="17 8 12 3 7 8"/>
+                        <line x1="12" y1="3" x2="12" y2="15"/>
+                    </svg>
+                    <p>Drag &amp; drop images here or click to upload</p>
+                    <p class="hint">PNG, JPG, GIF, BMP, WebP, TIFF (max 50MB)</p>
+                </div>
+                <input type="file" id="file-input" multiple accept="image/*" hidden>
+            </div>
+        </section>
+
+        <!-- Image list for batch -->
+        <section id="image-list-section" class="hidden">
+            <h2>Uploaded Images</h2>
+            <div id="image-list" class="image-list"></div>
+        </section>
+
+        <!-- Workspace -->
+        <section id="workspace" class="hidden">
+            <div class="workspace-grid">
+                <!-- Left: original with bounding boxes -->
+                <div class="panel">
+                    <h3>Original Image <span id="original-info" class="info-badge"></span></h3>
+                    <div class="canvas-container" id="original-container">
+                        <canvas id="canvas-original"></canvas>
+                    </div>
+                    <div class="canvas-toolbar">
+                        <button id="btn-zoom-in" title="Zoom In">+</button>
+                        <button id="btn-zoom-out" title="Zoom Out">&minus;</button>
+                        <button id="btn-zoom-fit" title="Fit to View">Fit</button>
+                        <span class="separator"></span>
+                        <button id="btn-mode-select" class="active" title="Select Mode">Select</button>
+                        <button id="btn-mode-draw" title="Draw Mode">Draw</button>
+                    </div>
+                </div>
+
+                <!-- Right: processed preview -->
+                <div class="panel">
+                    <h3>Processed Preview</h3>
+                    <div class="canvas-container" id="processed-container">
+                        <canvas id="canvas-processed"></canvas>
+                        <div id="no-preview" class="placeholder-msg">
+                            Process an image to see the result here
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tool panels -->
+            <div class="tools-row">
+                <!-- Background removal -->
+                <div class="tool-panel">
+                    <div class="tool-header">
+                        <label><input type="checkbox" id="chk-bg-remove"> Background Removal</label>
+                    </div>
+                    <div class="tool-body" id="bg-options">
+                        <div class="field">
+                            <label>Method</label>
+                            <select id="bg-method">
+                                <option value="opencv" selected>OpenCV (fast)</option>
+                                <option value="ai">rembg AI (accurate)</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label>Threshold: <span id="bg-threshold-val">128</span></label>
+                            <input type="range" id="bg-threshold" min="0" max="255" value="128">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- UI Crop -->
+                <div class="tool-panel">
+                    <div class="tool-header">
+                        <label><input type="checkbox" id="chk-auto-detect" checked> UI Element Crop</label>
+                    </div>
+                    <div class="tool-body" id="crop-options">
+                        <div class="field">
+                            <label>Min Size (px)</label>
+                            <input type="number" id="crop-min-size" value="50" min="10" max="1000">
+                        </div>
+                        <div class="field">
+                            <label>Padding (px)</label>
+                            <input type="number" id="crop-padding" value="10" min="0" max="50">
+                        </div>
+                        <button id="btn-detect" class="btn-secondary">Detect Elements</button>
+                    </div>
+                </div>
+
+                <!-- Text removal -->
+                <div class="tool-panel">
+                    <div class="tool-header">
+                        <label><input type="checkbox" id="chk-text-remove"> Text Removal</label>
+                    </div>
+                    <div class="tool-body" id="text-options">
+                        <div class="field">
+                            <label>Inpaint Method</label>
+                            <select id="text-method">
+                                <option value="telea" selected>TELEA</option>
+                                <option value="ns">Navier-Stokes</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label>Radius: <span id="text-radius-val">7</span></label>
+                            <input type="range" id="text-radius" min="1" max="30" value="7">
+                        </div>
+                        <button id="btn-detect-text" class="btn-secondary">Detect Text (OCR)</button>
+                        <div id="text-controls" class="hidden">
+                            <button id="btn-select-all-text" class="btn-small">Select All</button>
+                            <button id="btn-deselect-all-text" class="btn-small">Deselect All</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action buttons -->
+            <div class="actions-row">
+                <button id="btn-process" class="btn-primary">Process</button>
+                <button id="btn-download-all" class="btn-primary" disabled>Download All (ZIP)</button>
+                <button id="btn-reset" class="btn-danger">Reset</button>
+            </div>
+
+            <!-- Progress -->
+            <div id="progress-bar" class="progress-container hidden">
+                <div class="progress-track">
+                    <div class="progress-fill" id="progress-fill"></div>
+                </div>
+                <span id="progress-text">Processing...</span>
+            </div>
+
+            <!-- Gallery -->
+            <section id="gallery-section" class="hidden">
+                <h2>Extracted Elements</h2>
+                <div id="gallery" class="gallery"></div>
+            </section>
+        </section>
+    </main>
+
+    <footer>
+        <p>UI Image Extractor &amp; Cleaner &mdash; Flask + OpenCV + EasyOCR</p>
+    </footer>
+
+    <script src="/static/js/main.js"></script>
+</body>
+</html>
