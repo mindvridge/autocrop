@@ -14,6 +14,7 @@ from processors.utils import load_image, save_image, encode_image_to_base64
 from processors.background import BackgroundRemover
 from processors.cropper import ElementCropper
 from processors.text_remover import TextRemover
+from processors.pptx_exporter import PptxExporter
 
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024  # 50 MB
@@ -29,6 +30,7 @@ ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp', 'tiff'}
 bg_remover = BackgroundRemover()
 cropper = ElementCropper()
 text_remover = TextRemover()
+pptx_exporter = PptxExporter()
 
 # In-memory store for uploaded images: session_id -> {filename, path, ...}
 sessions: dict[str, dict] = {}
@@ -318,6 +320,73 @@ def process():
         'processed_preview': processed_preview,
         'crops': crop_results,
     })
+
+
+@app.route('/export-pptx', methods=['POST'])
+def export_pptx():
+    """Export cropped elements to a PowerPoint (.pptx) file."""
+    data = request.get_json()
+    session_id = data.get('session_id')
+    layout = data.get('layout', 'one_per_slide')
+    slide_size = data.get('slide_size', '16:9')
+    title = data.get('title', '')
+    include_title_slide = data.get('include_title_slide', True)
+    grid_cols = int(data.get('grid_cols', 0))
+    bg_color = data.get('bg_color', '#FFFFFF')
+    margin = float(data.get('margin', 0.5))
+
+    sess = get_session(session_id)
+    if not sess:
+        return jsonify({'error': 'Session not found'}), 404
+
+    if 'crop_files' not in sess or not sess['crop_files']:
+        return jsonify({'error': 'No cropped elements found. Process the image first.'}), 400
+
+    # Load cropped images
+    images = []
+    labels = []
+    for i, fpath in enumerate(sess['crop_files'], 1):
+        if os.path.exists(fpath):
+            images.append(load_image(fpath))
+            labels.append(f'Element {i}')
+
+    if not images:
+        return jsonify({'error': 'No crop files available'}), 400
+
+    # Collect original positions for freeform layout
+    original_positions = None
+    original_image = None
+    elements = data.get('elements', [])
+    if layout == 'freeform' and elements:
+        original_positions = [
+            {'x': e['x'], 'y': e['y'], 'w': e['w'], 'h': e['h']}
+            for e in elements
+        ]
+        original_image = load_image(sess['path'])
+
+    pptx_bytes = pptx_exporter.export(
+        images=images,
+        labels=labels,
+        layout=layout,
+        slide_size=slide_size,
+        title=title or sess.get('filename', 'UI Elements'),
+        include_title_slide=include_title_slide,
+        grid_cols=grid_cols,
+        bg_color=bg_color,
+        margin_inches=margin,
+        original_image=original_image,
+        original_positions=original_positions,
+    )
+
+    base_name = os.path.splitext(sess['filename'])[0]
+    download_name = f'{base_name}_elements.pptx'
+
+    return send_file(
+        io.BytesIO(pptx_bytes),
+        mimetype='application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        as_attachment=True,
+        download_name=download_name,
+    )
 
 
 @app.route('/download/<filename>')

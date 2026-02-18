@@ -136,6 +136,7 @@
             <div class="actions-row">
                 <button id="btn-process" class="btn-primary">Process</button>
                 <button id="btn-download-all" class="btn-primary" disabled>Download All (ZIP)</button>
+                <button id="btn-export-pptx" class="btn-primary btn-pptx" disabled>Export to PPTX</button>
                 <button id="btn-reset" class="btn-danger">Reset</button>
             </div>
 
@@ -154,6 +155,60 @@
             </section>
         </section>
     </main>
+
+    <!-- PPTX Export Modal -->
+    <div id="pptx-modal" class="modal-overlay hidden">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>Export to PowerPoint</h3>
+                <button id="pptx-modal-close" class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="field">
+                    <label>Presentation Title</label>
+                    <input type="text" id="pptx-title" placeholder="UI Elements Export">
+                </div>
+                <div class="field">
+                    <label>Layout</label>
+                    <select id="pptx-layout">
+                        <option value="one_per_slide" selected>One element per slide</option>
+                        <option value="grid">Grid (all on slides)</option>
+                        <option value="freeform">Freeform (original positions)</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>Slide Size</label>
+                    <select id="pptx-slide-size">
+                        <option value="16:9" selected>Widescreen (16:9)</option>
+                        <option value="4:3">Standard (4:3)</option>
+                        <option value="A4">A4</option>
+                    </select>
+                </div>
+                <div class="field" id="pptx-grid-cols-field" style="display:none;">
+                    <label>Grid Columns (0 = auto)</label>
+                    <input type="number" id="pptx-grid-cols" value="0" min="0" max="10">
+                </div>
+                <div class="field">
+                    <label>Background Color</label>
+                    <div class="color-row">
+                        <input type="color" id="pptx-bg-color" value="#FFFFFF">
+                        <span id="pptx-bg-color-hex" class="color-hex">#FFFFFF</span>
+                    </div>
+                </div>
+                <div class="field">
+                    <label>Margin (inches)</label>
+                    <input type="number" id="pptx-margin" value="0.5" min="0" max="2" step="0.1">
+                </div>
+                <div class="field">
+                    <label><input type="checkbox" id="pptx-title-slide" checked> Include title slide</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="pptx-modal-cancel" class="btn-secondary">Cancel</button>
+                <button id="pptx-modal-export" class="btn-primary btn-pptx">Export</button>
+            </div>
+        </div>
+    </div>
 
     <footer>
         <p>UI Image Extractor &amp; Cleaner &mdash; Flask + OpenCV + EasyOCR</p>

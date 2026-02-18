@@ -69,6 +69,7 @@
 
     const btnProcess = $('#btn-process');
     const btnDownloadAll = $('#btn-download-all');
+    const btnExportPptx = $('#btn-export-pptx');
     const btnReset = $('#btn-reset');
 
     const progressBar = $('#progress-bar');
@@ -185,6 +186,7 @@
         gallerySection.classList.add('hidden');
         noPreview.classList.remove('hidden');
         btnDownloadAll.disabled = true;
+        btnExportPptx.disabled = true;
 
         const img = state.images[idx];
         originalInfo.textContent = `${img.width} x ${img.height}`;
@@ -665,6 +667,7 @@
             // Show gallery
             renderGallery(data.crops);
             btnDownloadAll.disabled = false;
+            btnExportPptx.disabled = false;
 
             showProgress('Done!', 100);
             setTimeout(hideProgress, 1500);
@@ -703,6 +706,96 @@
         window.location.href = `/download-all?session_id=${img.session_id}`;
     });
 
+    // ===== PPTX Export =====
+    const pptxModal = $('#pptx-modal');
+    const pptxModalClose = $('#pptx-modal-close');
+    const pptxModalCancel = $('#pptx-modal-cancel');
+    const pptxModalExport = $('#pptx-modal-export');
+    const pptxLayout = $('#pptx-layout');
+    const pptxGridColsField = $('#pptx-grid-cols-field');
+    const pptxBgColor = $('#pptx-bg-color');
+    const pptxBgColorHex = $('#pptx-bg-color-hex');
+
+    btnExportPptx.addEventListener('click', () => {
+        pptxModal.classList.remove('hidden');
+    });
+
+    pptxModalClose.addEventListener('click', () => {
+        pptxModal.classList.add('hidden');
+    });
+
+    pptxModalCancel.addEventListener('click', () => {
+        pptxModal.classList.add('hidden');
+    });
+
+    pptxModal.addEventListener('click', (e) => {
+        if (e.target === pptxModal) {
+            pptxModal.classList.add('hidden');
+        }
+    });
+
+    pptxLayout.addEventListener('change', () => {
+        pptxGridColsField.style.display =
+            pptxLayout.value === 'grid' ? '' : 'none';
+    });
+
+    pptxBgColor.addEventListener('input', () => {
+        pptxBgColorHex.textContent = pptxBgColor.value.toUpperCase();
+    });
+
+    pptxModalExport.addEventListener('click', async () => {
+        if (state.activeIndex < 0) return;
+
+        const img = state.images[state.activeIndex];
+        const payload = {
+            session_id: img.session_id,
+            layout: pptxLayout.value,
+            slide_size: $('#pptx-slide-size').value,
+            title: $('#pptx-title').value,
+            include_title_slide: $('#pptx-title-slide').checked,
+            grid_cols: parseInt($('#pptx-grid-cols').value) || 0,
+            bg_color: pptxBgColor.value,
+            margin: parseFloat($('#pptx-margin').value) || 0.5,
+            elements: state.elements,
+        };
+
+        pptxModal.classList.add('hidden');
+        showProgress('Generating PPTX...', 30);
+
+        try {
+            const resp = await fetch('/export-pptx', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+
+            if (!resp.ok) {
+                const err = await resp.json().catch(() => ({ error: 'Export failed' }));
+                throw new Error(err.error || 'Export failed');
+            }
+
+            showProgress('Downloading PPTX...', 80);
+
+            const blob = await resp.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = resp.headers.get('Content-Disposition')
+                ?.match(/filename="?([^"]+)"?/)?.[1]
+                || 'elements.pptx';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showProgress('PPTX exported!', 100);
+            setTimeout(hideProgress, 1500);
+        } catch (err) {
+            alert('PPTX export failed: ' + err.message);
+            hideProgress();
+        }
+    });
+
     // ===== Reset =====
     btnReset.addEventListener('click', () => {
         state.images = [];
@@ -722,6 +815,7 @@
         gallery.innerHTML = '';
         noPreview.classList.remove('hidden');
         btnDownloadAll.disabled = true;
+        btnExportPptx.disabled = true;
         textControls.classList.add('hidden');
         fileInput.value = '';
 
